@@ -371,6 +371,19 @@ class TestLogging(unittest.TestCase):
         with self.assertRaises(RuntimeError):
             rclpy.logging.get_logging_severity_from_string('non_existent_severity')
 
+    def test_get_logger_names(self) -> None:
+        logger = rclpy.logging.get_logger('test_registered_logger')
+        child = logger.get_child('child')
+        rclpy.logging.get_logger('test_registered_logger_other')
+        # The names stay registered after the loggers are destroyed.
+        del child, logger
+        self.assertEqual(
+            rclpy.logging.get_logger_names('test_registered_logger'),
+            ['test_registered_logger', 'test_registered_logger.child'])
+        self.assertIn('test_registered_logger_other', rclpy.logging.get_logger_names())
+        with self.assertRaises(ValueError):
+            rclpy.logging.get_logger_names('')
+
     def test_get_logging_directory(self) -> None:
         os.environ['HOME'] = '/fake_home_dir'
         os.environ.pop('USERPROFILE', None)

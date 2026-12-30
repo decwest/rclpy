@@ -18,6 +18,7 @@ import unittest
 
 from rcl_interfaces.msg import LoggerLevel
 from rcl_interfaces.srv import GetLoggerLevels
+from rcl_interfaces.srv import ListLoggers
 from rcl_interfaces.srv import SetLoggerLevels
 import rclpy
 import rclpy.context
@@ -75,6 +76,23 @@ class TestLoggingService(unittest.TestCase):
             self.assertTrue(client.wait_for_service(2))
         finally:
             self.test_node.destroy_client(client)
+
+    def test_list_loggers(self) -> None:
+        child = self.test_node_with_logger_service.get_logger().get_child('child')
+
+        client = self.test_node.create_client(
+            ListLoggers,
+            '/rclpy/test_node_with_logger_service_enabled/list_loggers')
+        self.assertTrue(client.wait_for_service(2))
+        future = client.call_async(ListLoggers.Request())
+        self.executor2.spin_until_future_complete(future, 10)
+        self.assertTrue(future.done())
+        response = future.result()
+        assert response is not None
+        self.assertEqual(
+            list(response.names),
+            ['rclpy.test_node_with_logger_service_enabled', child.name])
+        self.test_node.destroy_client(client)
 
     def test_set_and_get_one_logging_level(self) -> None:
         test_log_name = 'rcl'

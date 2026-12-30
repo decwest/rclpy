@@ -23,50 +23,20 @@ namespace py = pybind11;
 
 #include <rcl_logging_interface/rcl_logging_interface.h>
 #include <rcl/logging_rosout.h>
-#include <rcpputils/scope_exit.hpp>
 
 #include <mutex>
 #include <optional>
 #include <stdexcept>
 #include <string>
+#include <vector>
+
+#include <rcpputils/scope_exit.hpp>
 
 #include "exceptions.hpp"
 #include "logging.hpp"
 #include "logging_api.hpp"
 
 static std::mutex g_logging_lock;
-
-/// Register a name without configuring its severity.
-void
-rclpy_logging_register_logger(const char * name)
-{
-  if (rcutils_logging_register_logger(name) != RCUTILS_RET_OK) {
-    throw std::runtime_error(rclpy::append_rcutils_error("Failed to register logger name"));
-  }
-}
-
-/// Return a copy of the registered logger-name hierarchy.
-py::list
-rclpy_logging_get_logger_names(const std::optional<std::string> & base_logger_name)
-{
-  rcutils_string_array_t names = rcutils_get_zero_initialized_string_array();
-  rcutils_ret_t ret = rcutils_logging_get_logger_names(
-    base_logger_name ? base_logger_name->c_str() : nullptr,
-    rcutils_get_default_allocator(), &names);
-  if (ret != RCUTILS_RET_OK) {
-    throw std::runtime_error(rclpy::append_rcutils_error("Failed to enumerate logger names"));
-  }
-  RCPPUTILS_SCOPE_EXIT(
-  {
-    rcutils_ret_t fini_ret = rcutils_string_array_fini(&names);
-    (void)fini_ret;
-    });
-  py::list result;
-  for (size_t i = 0; i < names.size; ++i) {
-    result.append(py::str(names.data[i]));
-  }
-  return result;
-}
 
 /// Initialize the logging system.
 /**
@@ -95,6 +65,46 @@ rclpy_logging_shutdown()
     rcutils_reset_error();
     throw std::runtime_error("Failed to shutdown logging system");
   }
+}
+
+/// Register a logger name, without changing its level.
+/**
+ * \param[in] name Fully-qualified name of the logger.
+ * \return None
+ * \throws RuntimeError if the name cannot be registered.
+ */
+void
+rclpy_logging_register_logger(const char * name)
+{
+  rcutils_ret_t ret = rcutils_logging_register_logger(name);
+  if (ret != RCUTILS_RET_OK) {
+    throw std::runtime_error(rclpy::append_rcutils_error("Failed to register logger name"));
+  }
+}
+
+/// Get the registered logger names.
+/**
+ * \param[in] base_logger_name None to get all names, or the name whose
+ *   hierarchy to get.
+ * \return The sorted names.
+ * \throws RuntimeError if the names cannot be retrieved.
+ */
+std::vector<std::string>
+rclpy_logging_get_logger_names(const std::optional<std::string> & base_logger_name)
+{
+  rcutils_string_array_t names = rcutils_get_zero_initialized_string_array();
+  rcutils_ret_t ret = rcutils_logging_get_logger_names(
+    base_logger_name ? base_logger_name->c_str() : nullptr,
+    rcutils_get_default_allocator(), &names);
+  if (ret != RCUTILS_RET_OK) {
+    throw std::runtime_error(rclpy::append_rcutils_error("Failed to get logger names"));
+  }
+  RCPPUTILS_SCOPE_EXIT(
+  {
+    rcutils_ret_t fini_ret = rcutils_string_array_fini(&names);
+    (void)fini_ret;
+    });
+  return std::vector<std::string>(names.data, names.data + names.size);
 }
 
 /// Set the level of a logger.

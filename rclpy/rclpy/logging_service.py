@@ -31,7 +31,7 @@ class LoggingService:
 
     def __init__(self, node: 'BaseNode'):
         node_name = node.get_name()
-        self._logger_name = node.get_logger().name
+        self._logger = node.get_logger()
 
         list_logger_name_service_name = \
             TOPIC_SEPARATOR_STRING.join((node_name, 'list_loggers'))
@@ -56,7 +56,10 @@ class LoggingService:
 
     def _list_loggers(self, request: ListLoggers.Request,
                       response: ListLoggers.Response) -> ListLoggers.Response:
-        response.names = rclpy.logging.get_logger_names(self._logger_name)
+        try:
+            response.names = rclpy.logging.get_logger_names(self._logger.name)
+        except RuntimeError as e:
+            self._logger.error(f'Failed to get the logger names: {e}')
         return response
 
     def _get_logger_levels(self, request: GetLoggerLevels.Request,

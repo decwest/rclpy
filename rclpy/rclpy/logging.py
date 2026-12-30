@@ -34,15 +34,19 @@ def get_logger(name: str) -> RcutilsLogger:
 
 def get_logger_names(base_logger_name: Union[str, None] = None) -> list[str]:
     """
-    Return sorted, unique registered logger names in this process.
+    Get the logger names registered in this process, sorted and without duplicates.
 
-    With a base name, return its exact match and dot-separated descendants.
-    This filter describes logger names, not ownership by ROS nodes. With None,
-    return all registered names. Names survive logger object destruction and
-    context shutdown, but are cleared by logging.shutdown() or clear_config().
-    Merely setting a level or emitting a log does not register a name.
+    Creating a logger registers its name for the rest of the process.
+    The name stays registered after the logger is destroyed, after a context is
+    shut down, and after the logging system is shut down.
+    Neither setting the level of a name nor logging with it registers the name.
 
-    :raises ValueError: if the base name is empty
+    :param base_logger_name: If None, return all registered names.
+        Otherwise, return this name and its descendants: 'foo' selects 'foo' and
+        'foo.bar', but not 'foobar'.
+        This selects by name only; it does not tell which node a logger belongs to.
+    :return: The registered names.
+    :raises ValueError: If base_logger_name is empty.
     """
     if base_logger_name == '':
         raise ValueError('Base logger name must not be empty.')
